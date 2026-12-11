@@ -309,6 +309,14 @@ function classifyBP(sys, dia, age = null) {
             return { category, color, bgLight, advice, isUrgent };
         }
 
+        function getTodayDateInputValue() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
         const router = {
             currentRoute: 'home',
             param: null,
@@ -674,60 +682,72 @@ function classifyBP(sys, dia, age = null) {
         }
 
         function renderLoginView() {
-            return `
-                <div class="max-w-md mx-auto bg-white p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6">
-                    <div class="text-center space-y-2">
-                        <div class="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center text-3xl font-bold mx-auto">
-                            <i class="fa-solid fa-user-lock"></i>
-                        </div>
-                        <h2 class="text-3xl font-extrabold text-slate-900">Welcome Back</h2>
-                        <p class="text-slate-600 text-sm">Sign in to access your personal dashboard and history.</p>
-                    </div>
-
-                    <form onsubmit="handleLogin(event)" class="space-y-4">
-                        <div class="space-y-2">
-                            <label class="block text-base font-bold text-slate-800">Email Address</label>
-                            <input type="email" id="login-email" required placeholder="e.g. juan@patient.org" class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
-                        </div>
-                        <div class="space-y-2">
-                            <label class="block text-base font-bold text-slate-800">Password</label>
-                            <input type="password" id="login-pin" required placeholder="Enter your password" class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
-                        </div>
-                        <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-lg py-3.5 rounded-xl shadow-lg transition">
-                            Sign In
-                        </button>
-                    </form>
-
-                    <div class="border-t pt-4 text-center space-y-3">
-                        <p class="text-sm text-slate-600">Don't have an account yet?</p>
-                        <button onclick="router.navigate('register')" class="w-full bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold py-3 rounded-xl shadow transition">
-                            Register New Account
-                        </button>
-                    </div>
+    return `
+        <div class="max-w-md mx-auto bg-white p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6">
+            <div class="text-center space-y-2">
+                <div class="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center text-3xl font-bold mx-auto">
+                    <i class="fa-solid fa-user-lock"></i>
                 </div>
-            `;
-        }
+                <h2 class="text-3xl font-extrabold text-slate-900">Welcome Back</h2>
+                <p class="text-slate-600 text-sm">Sign in to access your personal dashboard and history.</p>
+            </div>
 
-        async function handleLogin(e) {
-            e.preventDefault();
-            const email = document.getElementById('login-email').value.trim();
-            const password = document.getElementById('login-pin').value;
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div class="space-y-2">
+                    <label for="login-email" class="block text-base font-bold text-slate-800">Email Address</label>
+                    <input type="email" id="login-email" name="email" autocomplete="username" required placeholder="e.g. juan@patient.org" class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
+                </div>
+                <div class="space-y-2">
+                    <label for="login-pin" class="block text-base font-bold text-slate-800">Password</label>
+                    <input type="password" id="login-pin" name="password" autocomplete="current-password" required placeholder="Enter your password" class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
+                </div>
+                <div class="flex items-center space-x-2 pt-1">
+                    <input type="checkbox" id="login-remember" checked class="w-4 h-4 accent-emerald-700 rounded cursor-pointer">
+                    <label for="login-remember" class="text-sm font-medium text-slate-700 cursor-pointer select-none">Remember me on this device</label>
+                </div>
+                <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-lg py-3.5 rounded-xl shadow-lg transition">
+                    Sign In
+                </button>
+            </form>
 
-            try {
-                const credential = await auth.signInWithEmailAndPassword(email, password);
-                const profile = await Database.loadProfile(credential.user.uid);
-                if (!profile) {
-                    await auth.signOut();
-                    showToast('Your account exists, but your profile is missing. Please contact the administrator.', 'error');
-                    return;
-                }
-                Database.startListeners(profile);
-                showToast(`Welcome back, ${profile.name}!`, 'success');
-                router.navigate(profile.role === 'admin' || profile.role === 'bhw' ? 'admin-dashboard' : 'patient-dashboard');
-            } catch (error) {
-                showToast(firebaseErrorMessage(error), 'error');
-            }
+            <div class="border-t pt-4 text-center space-y-3">
+                <p class="text-sm text-slate-600">Don't have an account yet?</p>
+                <button onclick="router.navigate('register')" class="w-full bg-amber-500 hover:bg-amber-400 text-emerald-950 font-bold py-3 rounded-xl shadow transition">
+                    Register New Account
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+
+       async function handleLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-pin').value;
+    const rememberMe = document.getElementById('login-remember')?.checked ?? true;
+
+    try {
+        const persistence = rememberMe
+            ? firebase.auth.Auth.Persistence.LOCAL
+            : firebase.auth.Auth.Persistence.SESSION;
+
+        await auth.setPersistence(persistence);
+        const credential = await auth.signInWithEmailAndPassword(email, password);
+        const profile = await Database.loadProfile(credential.user.uid);
+        if (!profile) {
+            await auth.signOut();
+            showToast('Your account exists, but your profile is missing. Please contact the administrator.', 'error');
+            return;
         }
+        Database.startListeners(profile);
+        showToast(`Welcome back, ${profile.name}!`, 'success');
+        router.navigate(profile.role === 'admin' || profile.role === 'bhw' ? 'admin-dashboard' : 'patient-dashboard');
+    } catch (error) {
+        showToast(firebaseErrorMessage(error), 'error');
+    }
+}
+
 
         function renderRegisterView() {
             return `
@@ -881,7 +901,7 @@ function classifyBP(sys, dia, age = null) {
         function renderRecordBPView() {
             const session = Database.getSession();
             const now = new Date();
-            const dateStr = now.toISOString().split('T')[0];
+            const dateStr = getTodayDateInputValue();
             const timeStr = now.toTimeString().slice(0, 5);
             const defaultAge = session?.age || '';
 
@@ -921,7 +941,7 @@ function classifyBP(sys, dia, age = null) {
                                 </div>
                                 <div class="space-y-2">
                                     <label class="block text-lg font-bold text-slate-800">Date</label>
-                                    <input type="date" id="rec-date" value="${dateStr}" class="w-full text-lg px-4 py-4 rounded-2xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
+                                    <input type="date" id="rec-date" name="rec-date" value="${dateStr}" max="${dateStr}" readonly required class="w-full text-lg px-4 py-4 rounded-2xl border-2 border-slate-300 bg-slate-50 text-slate-700 focus:border-emerald-600 focus:outline-none">
                                 </div>
                                 <div class="space-y-2">
                                     <label class="block text-lg font-bold text-slate-800">Time</label>
@@ -959,6 +979,13 @@ function classifyBP(sys, dia, age = null) {
             const date = document.getElementById('rec-date').value;
             const time = document.getElementById('rec-time').value;
             const notes = document.getElementById('rec-notes').value.trim();
+    const todayStr = getTodayDateInputValue();
+    if (!date || date !== todayStr) {
+        const dateInputEl = document.getElementById('rec-date');
+        if (dateInputEl) dateInputEl.value = todayStr;
+        showToast('Blood pressure readings can only be recorded for today's date.', 'error');
+        return;
+    }
 
             const { category } = classifyBP(sys, dia, age);
 
@@ -1521,31 +1548,34 @@ function classifyBP(sys, dia, age = null) {
 
         // Firebase determines the session. Only render after authentication state is known.
         auth.onAuthStateChanged(async (firebaseUser) => {
-            if (!firebaseUser) {
-                Database.clearListeners();
-                Database.session = null;
-                Database.users = [];
-                Database.readings = [];
-                updateNavigation();
-                router.navigate('home');
-                return;
-            }
+    if (!firebaseUser) {
+        Database.clearListeners();
+        Database.session = null;
+        Database.users = [];
+        Database.readings = [];
+        updateNavigation();
+        router.navigate('home');
+        return;
+    }
 
-            try {
-                const profile = await Database.loadProfile(firebaseUser.uid);
-                if (!profile) {
-                    await auth.signOut();
-                    showToast('Your account profile could not be found. Contact the administrator.', 'error');
-                    return;
-                }
-                Database.startListeners(profile);
-                updateNavigation();
-                router.navigate('home');
-            } catch (error) {
-                console.error(error);
-                showToast(firebaseErrorMessage(error), 'error');
-            }
-        });
+    try {
+        const profile = await Database.loadProfile(firebaseUser.uid);
+        if (!profile) {
+            await auth.signOut();
+            showToast('Your account profile could not be found. Contact the administrator.', 'error');
+            return;
+        }
+        Database.startListeners(profile);
+        updateNavigation();
+        if (router.currentRoute === 'home' || router.currentRoute === 'login') {
+            router.navigate(profile.role === 'admin' || profile.role === 'bhw' ? 'admin-dashboard' : 'patient-dashboard');
+        }
+    } catch (error) {
+        console.error(error);
+        showToast(firebaseErrorMessage(error), 'error');
+    }
+});
+
     </script>
 </body>
 </html>
