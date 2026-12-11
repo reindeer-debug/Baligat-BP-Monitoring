@@ -941,7 +941,7 @@ function classifyBP(sys, dia, age = null) {
                                 </div>
                                 <div class="space-y-2">
                                     <label class="block text-lg font-bold text-slate-800">Date</label>
-                                    <input type="date" id="rec-date" name="rec-date" value="${dateStr}" max="${dateStr}" readonly required class="w-full text-lg px-4 py-4 rounded-2xl border-2 border-slate-300 bg-slate-50 text-slate-700 focus:border-emerald-600 focus:outline-none">
+                                    <input type="date" id="rec-date" name="rec-date" value="${dateStr}" min="${dateStr}" max="${dateStr}" disabled required class="w-full text-lg px-4 py-4 rounded-2xl border-2 border-slate-300 bg-slate-100 text-slate-600 cursor-not-allowed focus:outline-none">
                                 </div>
                                 <div class="space-y-2">
                                     <label class="block text-lg font-bold text-slate-800">Time</label>
