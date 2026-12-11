@@ -983,7 +983,7 @@ function classifyBP(sys, dia, age = null) {
     if (!date || date !== todayStr) {
         const dateInputEl = document.getElementById('rec-date');
         if (dateInputEl) dateInputEl.value = todayStr;
-        showToast('Blood pressure readings can only be recorded for today's date.', 'error');
+            showToast('Blood pressure readings can only be recorded for today\'s date.', 'error');
         return;
     }
 
