@@ -451,7 +451,7 @@ function classifyBP(sys, dia, age = null) {
                 case 'check': container.innerHTML = renderCheckBPView(); break;
                 case 'about': container.innerHTML = renderAboutView(); break;
                 case 'login': container.innerHTML = renderLoginView(); break;
-                case 'register': container.innerHTML = renderRegisterView(); break;
+                case 'register': container.innerHTML = renderRegisterView(); setTimeout(() => {const dobInput = document.getElementById('reg-birthdate'); if (dobInput && typeof getTodayDateInputValue === 'function') {dobInput.max = getTodayDateInputValue();}}, 0);break;
                 case 'patient-dashboard': container.innerHTML = renderPatientDashboard(); initPatientDashboardScript(); break;
                 case 'record-bp': container.innerHTML = renderRecordBPView(); break;
                 case 'history': container.innerHTML = renderPatientHistoryView(); initPatientHistoryScript(); break;
@@ -827,6 +827,18 @@ function classifyBP(sys, dia, age = null) {
     try {
         const name = document.getElementById('reg-name').value.trim();
         const birthDate = document.getElementById('reg-birthdate')?.value || '';
+const todayStr = typeof getTodayDateInputValue === 'function'
+    ? getTodayDateInputValue()
+    : new Date().toISOString().split('T')[0];
+
+if (!birthDate || birthDate > todayStr) {
+    showToast('Please enter a valid date of birth (not in the future).', 'error');
+    if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = submitBtn.dataset.originalText;
+    }
+    return;
+}
         const ageInput = parseInt(document.getElementById('reg-age')?.value, 10);
         const age = birthDate
             ? calculateAge(birthDate, isNaN(ageInput) ? null : ageInput)
