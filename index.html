@@ -786,6 +786,10 @@ function classifyBP(sys, dia, age = null) {
                             <input type="number" id="reg-age" required min="1" max="120" placeholder="e.g. 55" class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
                         </div>
                         <div class="space-y-2">
+                            <label class="block text-base font-bold text-slate-800">Date of Birth</label>
+                            <input type="date" id="reg-birthdate" name="birthDate" max="" required class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
+                        </div>
+                        <div class="space-y-2">
                             <label class="block text-base font-bold text-slate-800">Email Address</label>
                             <input type="email" id="reg-email" required placeholder="e.g. maria@patient.org" class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
                         </div>
@@ -822,7 +826,11 @@ function classifyBP(sys, dia, age = null) {
 
     try {
         const name = document.getElementById('reg-name').value.trim();
-        const age = parseInt(document.getElementById('reg-age').value);
+        const birthDate = document.getElementById('reg-birthdate')?.value || '';
+        const ageInput = parseInt(document.getElementById('reg-age')?.value, 10);
+        const age = birthDate
+            ? calculateAge(birthDate, isNaN(ageInput) ? null : ageInput)
+            : ageInput;
         const email = document.getElementById('reg-email').value.trim();
         const password = document.getElementById('reg-pin').value;
 
@@ -837,12 +845,13 @@ function classifyBP(sys, dia, age = null) {
 
         const credential = await auth.createUserWithEmailAndPassword(email, password);
         const profile = {
-            name,
-            age,
-            email,
-            role: 'patient',
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        };
+    name,
+    age,
+    birthDate,
+    email,
+    role: 'patient',
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+};
         
         await db.collection('users').doc(credential.user.uid).set(profile);
         const savedProfile = { id: credential.user.uid, ...profile };
