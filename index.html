@@ -747,6 +747,49 @@ function classifyBP(sys, dia, age = null) {
         </div>
     `;
 }
+function toggleForgotPassword() {
+    const box = document.getElementById('forgot-password-box');
+    const loginEmail = document.getElementById('login-email')?.value?.trim() || '';
+    const resetInput = document.getElementById('reset-email');
+    if (!box) return;
+
+    box.classList.toggle('hidden');
+    if (!box.classList.contains('hidden') && resetInput && loginEmail) {
+        resetInput.value = loginEmail;
+    }
+}
+
+async function handleForgotPassword(e) {
+    const btn = e?.currentTarget;
+    const emailInput = document.getElementById('reset-email');
+    const email = (emailInput?.value || document.getElementById('login-email')?.value || '').trim();
+
+    if (!email) {
+        showToast('Please enter your email address first.', 'error');
+        return;
+    }
+
+    if (btn) {
+        btn.disabled = true;
+        btn.dataset.originalText = btn.innerHTML;
+        btn.innerHTML = 'Sending...';
+    }
+
+    try {
+        await auth.sendPasswordResetEmail(email);
+        showToast('Password reset link sent. Check your inbox and spam folder.', 'success');
+    } catch (error) {
+        const msg = typeof firebaseErrorMessage === 'function'
+            ? firebaseErrorMessage(error)
+            : (error?.message || 'Could not send reset email.');
+        showToast(msg, 'error');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = btn.dataset.originalText || 'Send Reset Link';
+        }
+    }
+}
 
 
        async function handleLogin(e) {
