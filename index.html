@@ -919,7 +919,9 @@ function classifyBP(sys, dia, age = null) {
             const now = new Date();
             const dateStr = getTodayDateInputValue();
             const timeStr = now.toTimeString().slice(0, 5);
-            const defaultAge = session?.age || '';
+            const birthDate = session?.birthDate || session?.dob || session?.birthday;
+            const defaultAge = birthDate ? calculateAge(birthDate, session?.age) : (session?.age ?? '');
+
 
             return `
                 <div class="max-w-3xl mx-auto space-y-8">
