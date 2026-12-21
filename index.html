@@ -1231,10 +1231,13 @@ function classifyBP(sys, dia, age = null) {
             tbody.innerHTML = filtered.map(p => {
                 const pReadings = readings.filter(r => r.userId === p.id);
                 const latest = pReadings.length > 0 ? pReadings[0] : null;
+                const pBirthDate = p.birthDate || p.dob || p.birthday;
+                const computedAge = pBirthDate ? calculateAge(pBirthDate, p.age) : p.age;
+                const displayAge = (computedAge !== '' && computedAge !== null && computedAge !== undefined) ? computedAge : '--';
                 return `
                     <tr class="hover:bg-slate-50">
                         <td class="p-4 font-bold text-slate-900">${p.name}</td>
-                        <td class="p-4 font-bold text-emerald-800">${p.age || '--'}</td>
+                        <td class="p-4 font-bold text-emerald-800">${displayAge}</td>
                         <td class="p-4 text-slate-600">${p.email}</td>
                         <td class="p-4 font-bold text-amber-600">${pReadings.length}</td>
                         <td class="p-4 font-mono font-bold">${latest ? `${latest.systolic}/${latest.diastolic} (${latest.category})` : 'No readings'}</td>
@@ -1451,7 +1454,7 @@ function classifyBP(sys, dia, age = null) {
                 const latest = pReadings.length > 0 ? pReadings[0] : null;
                 return {
                     "Patient Name": p.name,
-                    "Age": p.age || 'N/A',
+                    "Age": calculateAge(p.birthDate || p.dob || p.birthday, p.age) || 'N/A',
                     "Email": p.email,
                     "Total Readings": pReadings.length,
                     "Latest Systolic": latest ? latest.systolic : 'N/A',
