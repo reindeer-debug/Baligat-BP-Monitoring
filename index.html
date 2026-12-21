@@ -316,6 +316,22 @@ function classifyBP(sys, dia, age = null) {
             const day = String(now.getDate()).padStart(2, '0');
             return `${year}-${month}-${day}`;
         }
+        function calculateAge(birthDateInput, fallbackAge = null) {
+            if (!birthDateInput) return fallbackAge ?? '';
+
+            const dob = new Date(birthDateInput);
+            if (Number.isNaN(dob.getTime())) return fallbackAge ?? '';
+
+            const today = new Date();
+            let age = today.getFullYear() - dob.getFullYear();
+            const monthDiff = today.getMonth() - dob.getMonth();
+
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+        age--;
+    }
+
+    return age >= 0 ? age : (fallbackAge ?? '');
+}
 
         const router = {
             currentRoute: 'home',
