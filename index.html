@@ -1217,26 +1217,53 @@ function setBPTrendRange(days) {
     }
 }
         
+function getBPTrendCacheKey(session) {
+    const idPart = session?.id || session?.uid || session?.name || 'default';
+    return `bp_trend_cache_${idPart}`;
+}
+
 function hydrateBPTrendCache(session) {
-    if (!session) return [];
-    const cacheKey = `bp_trend_cache_${session.id || session.name || 'default'}`;
+    const cacheKey = getBPTrendCacheKey(session);
     let cached = [];
     try {
         const parsed = JSON.parse(localStorage.getItem(cacheKey) || '[]');
         if (Array.isArray(parsed)) cached = parsed;
     } catch (_) {}
 
+    const dbCandidates = [];
+    if (typeof Database !== 'undefined' && session) {
+        const uid = session.id || session.uid;
+        try {
+            if (typeof Database.getReadingsForUser === 'function') {
+                const res = Database.getReadingsForUser(uid);
+                if (Array.isArray(res)) dbCandidates.push(...res);
+            } else if (typeof Database.getReadings === 'function') {
+                const res = Database.getReadings(uid);
+                if (Array.isArray(res)) dbCandidates.push(...res);
+            } else if (typeof Database.getAllReadings === 'function') {
+                const res = Database.getAllReadings();
+                if (Array.isArray(res)) dbCandidates.push(...res);
+            }
+        } catch (_) {}
+    }
+
     const fallbackGlobals = [
         window.patientReadings,
         window.historyReadings,
         window.bpReadings,
         window.allReadings
-    ].find(arr => Array.isArray(arr) && arr.length);
+    ].flatMap(arr => Array.isArray(arr) ? arr : []);
 
-    const merged = [...cached, ...(fallbackGlobals || [])];
+    const merged = [...cached, ...dbCandidates, ...fallbackGlobals].filter((r) => {
+        if (!r || !session) return Boolean(r);
+        const uid = session.id || session.uid;
+        if (r.userId && uid) return r.userId === uid;
+        if (r.userName && session.name) return r.userName === session.name;
+        return true;
+    });
+
     const map = new Map();
     for (const r of merged) {
-        if (!r) continue;
         const key = r.id || `${r.date || ''}_${r.time || ''}_${r.systolic}_${r.diastolic}`;
         map.set(key, r);
     }
@@ -1249,29 +1276,63 @@ function hydrateBPTrendCache(session) {
     return result;
 }
 
-function renderSavedBPTrendGraphHTML(readings = []) {
-    const latest = window.lastSavedBPReading;
-    if (!latest) return '';
+window.refreshBPTrendFromDB = async function refreshBPTrendFromDB() {
+    const session = (typeof Database !== 'undefined' && typeof Database.getSession === 'function')
+        ? Database.getSession()
+        : null;
+    if (!session) return;
 
+    const uid = session.id || session.uid;
+    let rows = null;
+    try {
+        if (typeof Database.getReadingsForUser === 'function') rows = await Database.getReadingsForUser(uid);
+        else if (typeof Database.getReadings === 'function') rows = await Database.getReadings(uid);
+        else if (typeof Database.getAllReadings === 'function') rows = await Database.getAllReadings();
+    } catch (_) {
+        return;
+    }
+
+    if (!Array.isArray(rows) || !rows.length) return;
+
+    const mine = rows.filter(r =>
+        !r.userId || !uid || r.userId === uid || (session.name && r.userName === session.name)
+    );
+    if (!mine.length) return;
+
+    const cacheKey = getBPTrendCacheKey(session);
+    try {
+        localStorage.setItem(cacheKey, JSON.stringify(mine.slice(-120)));
+    } catch (_) {}
+
+    const container = document.getElementById('saved-bp-trend-container');
+    if (container) {
+        container.outerHTML = renderSavedBPTrendGraphHTML(mine);
+    }
+};
+
+function renderSavedBPTrendGraphHTML(readings = []) {
+    const latest = window.lastSavedBPReading || null;
     const rangeDays = BP_TREND_RANGES.includes(Number(window.bpTrendRange)) ? Number(window.bpTrendRange) : 10;
     const session = (typeof Database !== 'undefined' && typeof Database.getSession === 'function')
         ? Database.getSession()
         : null;
 
     let sourceReadings = Array.isArray(readings) ? readings : [];
-    if (!sourceReadings.length && session) {
+    if (!sourceReadings.length) {
         sourceReadings = hydrateBPTrendCache(session);
     }
 
     const combined = [...sourceReadings];
-    if (latest.id && !combined.some(r => r.id === latest.id)) {
+    if (latest && latest.id && !combined.some(r => r.id === latest.id)) {
         combined.push({
             id: latest.id,
             systolic: latest.systolic,
             diastolic: latest.diastolic,
-            date: new Date().toISOString().slice(0, 10)
+            date: latest.date || new Date().toISOString().slice(0, 10)
         });
     }
+
+    if (!combined.length && !latest) return '';
 
     const getTimestamp = (r) => {
         if (r.date) {
@@ -1292,8 +1353,9 @@ function renderSavedBPTrendGraphHTML(readings = []) {
         filtered = sorted.slice(-rangeDays);
     }
 
+    const latestId = latest?.id || sorted[sorted.length - 1]?.id;
     const points = filtered.map((r, i, arr) => ({
-        label: (i === arr.length - 1 && r.id === latest.id) ? 'Latest' : (r.date || `#${i + 1}`),
+        label: (i === arr.length - 1 && r.id === latestId) ? 'Latest' : (r.date || `#${i + 1}`),
         sys: Number(r.systolic),
         dia: Number(r.diastolic)
     }));
@@ -1347,7 +1409,7 @@ function renderSavedBPTrendGraphHTML(readings = []) {
                     </div>
                 </div>
             </div>
-            <svg viewBox="0 0 ${width} ${height}" class="w-full min-w-[480px] h-auto overflow-visible">
+            <svg viewBox="0 0 ${width} ${height}" class="w-full min-w-[340px] sm:min-w-[480px] h-auto overflow-visible">
                 <line x1="${padLeft}" y1="${padTop}" x2="${width - padRight}" y2="${padTop}" stroke="#e2e8f0" stroke-dasharray="4 4" />
                 <text x="${padLeft - 8}" y="${padTop + 4}" text-anchor="end" font-size="11" fill="#64748b">${maxVal}</text>
                 <line x1="${padLeft}" y1="${(padTop + height - padBottom) / 2}" x2="${width - padRight}" y2="${(padTop + height - padBottom) / 2}" stroke="#e2e8f0" stroke-dasharray="4 4" />
@@ -1375,12 +1437,14 @@ function renderSavedBPTrendGraphHTML(readings = []) {
         </div>
     `;
 }
-
+        
         function renderPatientHistoryView() {
-            const session = Database.getSession();
-            if (!session) { router.navigate('login'); return ''; }
+    const session = Database.getSession();
+    if (!session) { router.navigate('login'); return ''; }
 
-               return `
+    setTimeout(() => { window.refreshBPTrendFromDB?.(); }, 0);
+
+    return `
         <div class="space-y-8">
             ${renderSavedBPBannerHTML()}
             ${renderSavedBPTrendGraphHTML([])}
