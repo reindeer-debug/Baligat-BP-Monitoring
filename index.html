@@ -1197,10 +1197,23 @@ function renderSavedBPBannerHTML() {
     `;
 }
 
-        function renderSavedBPTrendGraphHTML(readings = []) {
+const BP_TREND_RANGES = [10, 20, 30, 40];
+window.bpTrendRange = BP_TREND_RANGES.includes(window.bpTrendRange) ? window.bpTrendRange : 10;
+
+function setBPTrendRange(days) {
+    const validDays = BP_TREND_RANGES.includes(Number(days)) ? Number(days) : 10;
+    window.bpTrendRange = validDays;
+    const container = document.getElementById('saved-bp-trend-container');
+    if (container) {
+        container.outerHTML = renderSavedBPTrendGraphHTML([]);
+    }
+}
+
+function renderSavedBPTrendGraphHTML(readings = []) {
     const latest = window.lastSavedBPReading;
     if (!latest) return '';
 
+    const rangeDays = BP_TREND_RANGES.includes(window.bpTrendRange) ? window.bpTrendRange : 10;
     const session = typeof Database !== 'undefined' && Database.getSession ? Database.getSession() : null;
     let sourceReadings = Array.isArray(readings) ? readings : [];
 
@@ -1215,40 +1228,66 @@ function renderSavedBPBannerHTML() {
         }
     }
 
-    const sorted = [...sourceReadings].sort((a, b) => {
-        const tA = new Date(`${a.date || ''} ${a.time || '00:00'}`).getTime() || 0;
-        const tB = new Date(`${b.date || ''} ${b.time || '00:00'}`).getTime() || 0;
-        return tB - tA;
-    });
+    const combined = [...sourceReadings];
+    if (latest.id && !combined.some(r => r.id === latest.id)) {
+        combined.push(latest);
+    }
 
-    const pastReadings = latest.id
-        ? sorted.filter(r => r.id !== latest.id)
-        : sorted;
+    const getTimestamp = (r) => {
+        if (r.date) {
+            const combinedStr = r.time ? `${r.date} ${r.time}` : String(r.date);
+            const parsed = Date.parse(combinedStr);
+            if (Number.isFinite(parsed) && parsed > 0) return parsed;
+            const dateOnly = Date.parse(String(r.date));
+            if (Number.isFinite(dateOnly) && dateOnly > 0) return dateOnly;
+        }
+        const idNum = Number(String(r.id || '').replace(/^r_/, ''));
+        return Number.isFinite(idNum) ? idNum : 0;
+    };
 
-    const previous = pastReadings[0] || null;
+    const sorted = combined
+        .filter(r => Number.isFinite(Number(r.systolic)) && Number.isFinite(Number(r.diastolic)))
+        .sort((a, b) => getTimestamp(a) - getTimestamp(b));
 
-    const points = previous
-        ? [
-            { label: 'Previous', sys: Number(previous.systolic), dia: Number(previous.diastolic) },
-            { label: 'Latest', sys: Number(latest.systolic), dia: Number(latest.diastolic) }
-          ]
-        : [
-            { label: 'Latest', sys: Number(latest.systolic), dia: Number(latest.diastolic) }
-          ];
+    const cutoff = Date.now() - (rangeDays * 24 * 60 * 60 * 1000);
+    let filtered = sorted.filter(r => getTimestamp(r) >= cutoff);
 
-    const width = 520;
-    const height = 180;
+    if (!filtered.length && sorted.length) {
+        filtered = sorted.slice(-rangeDays);
+    }
+
+    const formatLabel = (r, index, arr) => {
+        if (index === arr.length - 1 && r.id === latest.id) return 'Latest';
+        if (r.date) {
+            const d = new Date(r.date);
+            if (!isNaN(d.getTime())) {
+                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            }
+            return r.date;
+        }
+        return `#${index + 1}`;
+    };
+
+    const points = filtered.map((r, i, arr) => ({
+        label: formatLabel(r, i, arr),
+        sys: Number(r.systolic),
+        dia: Number(r.diastolic)
+    }));
+
+    const spacing = rangeDays >= 30 ? 44 : rangeDays === 20 ? 56 : 75;
+    const width = Math.max(520, points.length * spacing);
+    const height = 200;
     const padLeft = 42;
-    const padRight = 24;
-    const padTop = 20;
-    const padBottom = 34;
+    const padRight = 28;
+    const padTop = 24;
+    const padBottom = 38;
 
     const allVals = points.flatMap(p => [p.sys, p.dia]).filter(Number.isFinite);
     const minVal = Math.max(40, Math.floor((Math.min(...allVals, 80) - 10) / 10) * 10);
     const maxVal = Math.max(140, Math.ceil((Math.max(...allVals, 120) + 10) / 10) * 10);
 
     const xPos = (i) =>
-        points.length === 1
+        points.length <= 1
             ? (padLeft + width - padRight) / 2
             : padLeft + (i * (width - padLeft - padRight)) / (points.length - 1);
     const yPos = (v) => padTop + ((maxVal - v) / (maxVal - minVal || 1)) * (height - padTop - padBottom);
@@ -1256,33 +1295,49 @@ function renderSavedBPBannerHTML() {
     const sysCoords = points.map((p, i) => `${xPos(i)},${yPos(p.sys)}`).join(' ');
     const diaCoords = points.map((p, i) => `${xPos(i)},${yPos(p.dia)}`).join(' ');
 
-    const sysColor = '#d97706'; // Amber-600
-    const diaColor = '#0f766e'; // Teal-700
+    const sysColor = '#d97706';
+    const diaColor = '#0f766e';
+
+    const rangeButtonsHTML = BP_TREND_RANGES.map((days) => {
+        const activeClass = rangeDays === days
+            ? 'bg-emerald-800 text-white'
+            : 'bg-slate-100 text-slate-700 hover:bg-slate-200';
+        return `
+            <button type="button" onclick="setBPTrendRange(${days})" class="px-3 py-1 rounded-lg transition ${activeClass}">
+                ${days} Days
+            </button>
+        `;
+    }).join('');
+
+    const labelStep = points.length > 24 ? 3 : points.length > 14 ? 2 : 1;
 
     return `
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div id="saved-bp-trend-container" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 overflow-x-auto">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h4 class="text-sm font-bold uppercase tracking-wide text-slate-700">2-Point BP Trend</h4>
-                    <p class="text-xs text-slate-500">${
-                        previous
-                            ? `Previous (${previous.date || 'earlier'} ${previous.systolic}/${previous.diastolic}) to Latest (${latest.systolic}/${latest.diastolic})`
-                            : 'Only one reading available so far; record another to compare'
-                    }</p>
+                    <h4 class="text-sm font-bold uppercase tracking-wide text-slate-700">${rangeDays}-Day BP Trend</h4>
+                    <p class="text-xs text-slate-500">Showing ${points.length} reading${points.length === 1 ? '' : 's'} (oldest to latest)</p>
                 </div>
-                <div class="flex items-center gap-4 text-xs font-semibold text-slate-700">
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded-full inline-block" style="background:${sysColor}"></span>
-                        Systolic (Top number)
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded-full inline-block" style="background:${diaColor}"></span>
-                        Diastolic (Bottom number)
-                    </span>
+
+                <div class="flex flex-wrap items-center gap-4">
+                    <div class="inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-100 text-xs font-semibold">
+                        ${rangeButtonsHTML}
+                    </div>
+
+                    <div class="flex items-center gap-4 text-xs font-semibold text-slate-700">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full inline-block" style="background:${sysColor}"></span>
+                            Systolic (Top number)
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full inline-block" style="background:${diaColor}"></span>
+                            Diastolic (Bottom number)
+                        </span>
+                    </div>
                 </div>
             </div>
 
-            <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto overflow-visible">
+            <svg viewBox="0 0 ${width} ${height}" class="w-full min-w-[480px] h-auto overflow-visible">
                 <line x1="${padLeft}" y1="${padTop}" x2="${width - padRight}" y2="${padTop}" stroke="#e2e8f0" stroke-dasharray="4 4" />
                 <text x="${padLeft - 8}" y="${padTop + 4}" text-anchor="end" font-size="11" fill="#64748b">${maxVal}</text>
 
@@ -1301,14 +1356,15 @@ function renderSavedBPBannerHTML() {
                     const x = xPos(i);
                     const ySys = yPos(p.sys);
                     const yDia = yPos(p.dia);
+                    const showLabel = i === 0 || i === points.length - 1 || i % labelStep === 0;
                     return `
-                        <circle cx="${x}" cy="${ySys}" r="5" fill="${sysColor}" />
-                        <text x="${x}" y="${ySys - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="${sysColor}">${p.sys}</text>
+                        <circle cx="${x}" cy="${ySys}" r="4.5" fill="${sysColor}" />
+                        ${showLabel ? `<text x="${x}" y="${ySys - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="${sysColor}">${p.sys}</text>` : ''}
 
-                        <circle cx="${x}" cy="${yDia}" r="5" fill="${diaColor}" />
-                        <text x="${x}" y="${yDia + 18}" text-anchor="middle" font-size="11" font-weight="700" fill="${diaColor}">${p.dia}</text>
+                        <circle cx="${x}" cy="${yDia}" r="4.5" fill="${diaColor}" />
+                        ${showLabel ? `<text x="${x}" y="${yDia + 18}" text-anchor="middle" font-size="11" font-weight="700" fill="${diaColor}">${p.dia}</text>` : ''}
 
-                        <text x="${x}" y="${height - 8}" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">${p.label}</text>
+                        ${showLabel ? `<text x="${x}" y="${height - 10}" text-anchor="middle" font-size="11" font-weight="600" fill="#334155">${p.label}</text>` : ''}
                     `;
                 }).join('')}
             </svg>
