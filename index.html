@@ -1063,10 +1063,66 @@ if (!birthDate || birthDate > todayStr) {
                             </button>
                         </form>
                     </div>
+                    <div id="bp-save-result" class="hidden mt-4"></div>
                 </div>
             `;
         }
+function showSavedBPResult(reading, userAge = null) {
+    const container = document.getElementById('bp-save-result');
+    if (!container) return;
 
+    const info = classifyBP(reading.systolic, reading.diastolic, userAge);
+
+    container.innerHTML = `
+        <div class="p-5 rounded-2xl border ${info.bgLight} space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wide ${info.color}">${info.category}</span>
+                <span class="text-lg font-extrabold text-slate-900">${reading.systolic}/${reading.diastolic} mmHg</span>
+            </div>
+            <p class="text-sm font-semibold text-slate-800">${info.meaning}</p>
+            <p class="text-sm text-slate-700">${info.advice}</p>
+            <div class="pt-2 flex flex-wrap gap-3">
+                <button
+                    type="button"
+                    onclick="router.navigate('history')"
+                    class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition"
+                >
+                    View Past Records
+                </button>
+                <button
+                    type="button"
+                    onclick="resetBPForm()"
+                    class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-sm font-semibold transition"
+                >
+                    Record Another
+                </button>
+            </div>
+        </div>
+    `;
+    container.classList.remove('hidden');
+    container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+        function resetBPForm() {
+    const form = document.querySelector('form[onsubmit*="handleRecordBP"]');
+    if (form) form.reset();
+
+    const dateInput = document.getElementById('rec-date');
+    const timeInput = document.getElementById('rec-time');
+    if (dateInput && typeof getTodayDateInputValue === 'function') {
+        dateInput.value = getTodayDateInputValue();
+    }
+    if (timeInput) {
+        timeInput.value = new Date().toTimeString().slice(0, 5);
+    }
+
+    const resultBox = document.getElementById('bp-save-result');
+    if (resultBox) {
+        resultBox.innerHTML = '';
+        resultBox.classList.add('hidden');
+    }
+
+    document.getElementById('rec-sys')?.focus();
+}
         async function handleRecordBP(e) {
             e.preventDefault();
             const session = Database.getSession();
@@ -1113,8 +1169,8 @@ if (!birthDate || birthDate > todayStr) {
                 showToast(firebaseErrorMessage(error), 'error');
                 return;
             }
-            showToast('Blood pressure reading saved successfully!', 'success');
-            router.navigate('history');
+            showSavedBPResult({ systolic: sys, diastolic: dia }, Number.isFinite(age) ? age : null);
+showToast('Blood pressure reading saved successfully!', 'success');
         }
 
         function renderPatientHistoryView() {
