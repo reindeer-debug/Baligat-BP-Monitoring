@@ -1216,6 +1216,38 @@ function setBPTrendRange(days) {
         container.outerHTML = renderSavedBPTrendGraphHTML([]);
     }
 }
+        
+function hydrateBPTrendCache(session) {
+    if (!session) return [];
+    const cacheKey = `bp_trend_cache_${session.id || session.name || 'default'}`;
+    let cached = [];
+    try {
+        const parsed = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+        if (Array.isArray(parsed)) cached = parsed;
+    } catch (_) {}
+
+    const fallbackGlobals = [
+        window.patientReadings,
+        window.historyReadings,
+        window.bpReadings,
+        window.allReadings
+    ].find(arr => Array.isArray(arr) && arr.length);
+
+    const merged = [...cached, ...(fallbackGlobals || [])];
+    const map = new Map();
+    for (const r of merged) {
+        if (!r) continue;
+        const key = r.id || `${r.date || ''}_${r.time || ''}_${r.systolic}_${r.diastolic}`;
+        map.set(key, r);
+    }
+
+    const result = Array.from(map.values()).slice(-120);
+    try {
+        localStorage.setItem(cacheKey, JSON.stringify(result));
+    } catch (_) {}
+
+    return result;
+}
 
 function renderSavedBPTrendGraphHTML(readings = []) {
     const latest = window.lastSavedBPReading;
@@ -1227,13 +1259,8 @@ function renderSavedBPTrendGraphHTML(readings = []) {
         : null;
 
     let sourceReadings = Array.isArray(readings) ? readings : [];
-
     if (!sourceReadings.length && session) {
-        const cacheKey = `bp_trend_cache_${session.id || session.name || 'default'}`;
-        try {
-            const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
-            if (Array.isArray(cached)) sourceReadings = cached;
-        } catch (_) {}
+        sourceReadings = hydrateBPTrendCache(session);
     }
 
     const combined = [...sourceReadings];
