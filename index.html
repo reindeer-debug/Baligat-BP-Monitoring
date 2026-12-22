@@ -1169,17 +1169,40 @@ function showSavedBPResult(reading, userAge = null) {
                 showToast(firebaseErrorMessage(error), 'error');
                 return;
             }
-            showSavedBPResult({ systolic: sys, diastolic: dia }, Number.isFinite(age) ? age : null);
+            window.lastSavedBPReading = {
+    systolic: sys,
+    diastolic: dia,
+    age: Number.isFinite(age) ? age : null
+};
 showToast('Blood pressure reading saved successfully!', 'success');
+router.navigate('history');
         }
+        
+function renderSavedBPBannerHTML() {
+    const reading = window.lastSavedBPReading;
+    if (!reading) return '';
+
+    const info = classifyBP(reading.systolic, reading.diastolic, reading.age);
+    return `
+        <div class="p-5 rounded-2xl border ${info.bgLight} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wide ${info.color}">${info.category}</span>
+                <span class="text-lg font-extrabold text-slate-900">${reading.systolic}/${reading.diastolic} mmHg</span>
+            </div>
+            <p class="text-sm font-semibold text-slate-800">${info.meaning}</p>
+            <p class="text-sm text-slate-700">${info.advice}</p>
+        </div>
+    `;
+}
 
         function renderPatientHistoryView() {
             const session = Database.getSession();
             if (!session) { router.navigate('login'); return ''; }
 
-            return `
-                <div class="space-y-8">
-                    <div class="bg-emerald-800 text-white p-8 rounded-3xl shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 border-b-4 border-amber-500">
+               return `
+        <div class="space-y-8">
+            ${renderSavedBPBannerHTML()}
+            <div class="bg-emerald-800 text-white p-8 rounded-3xl shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 border-b-4 border-amber-500">
                         <div>
                             <h2 class="text-3xl font-extrabold">My BP History & Trends</h2>
                             <p class="text-slate-200 text-sm mt-1">Review your past readings and visual progress over time.</p>
