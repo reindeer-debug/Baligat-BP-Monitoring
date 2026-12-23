@@ -1645,8 +1645,8 @@ function renderSavedBPTrendGraphHTML(readings = []) {
                 </select>
             </div>
 
-            <div id="admin-sitio-directory">
-                ${renderAdminSitioDirectoryHTML(Database.getPatients ? Database.getPatients() : (Database.getUsers ? Database.getUsers().filter(u => u.role === 'patient') : []))}
+                        <div id="admin-sitio-directory">
+                ${renderAdminSitioDirectoryHTML((typeof Database !== 'undefined' && typeof Database.getPatients === 'function') ? Database.getPatients() : (typeof Database !== 'undefined' && typeof Database.getUsers === 'function' ? Database.getUsers().filter(u => u.role === 'patient') : []))}
             </div>
                     </div>
                 </div>
