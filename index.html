@@ -858,6 +858,22 @@ async function handleForgotPassword(e) {
                             <label class="block text-base font-bold text-slate-800">Email Address</label>
                             <input type="email" id="reg-email" required placeholder="e.g. maria@patient.org" class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
                         </div>
+                <div class="space-y-2">
+                    <label class="block text-base font-bold text-slate-800">Sitio (1–10)</label>
+                    <select id="reg-sitio" name="sitio" required class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 bg-white focus:border-emerald-600 focus:outline-none">
+                        <option value="">Select Sitio (1–10)</option>
+                        <option value="Sitio 1">Sitio 1</option>
+                        <option value="Sitio 2">Sitio 2</option>
+                        <option value="Sitio 3">Sitio 3</option>
+                        <option value="Sitio 4">Sitio 4</option>
+                        <option value="Sitio 5">Sitio 5</option>
+                        <option value="Sitio 6">Sitio 6</option>
+                        <option value="Sitio 7">Sitio 7</option>
+                        <option value="Sitio 8">Sitio 8</option>
+                        <option value="Sitio 9">Sitio 9</option>
+                        <option value="Sitio 10">Sitio 10</option>
+                    </select>
+                </div>
                         <div class="space-y-2">
                             <label class="block text-base font-bold text-slate-800">Create Password</label>
                             <input type="password" id="reg-pin" required placeholder="At least 8 characters" class="w-full text-base px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
@@ -910,7 +926,15 @@ if (!birthDate || birthDate > todayStr) {
             : ageInput;
         const email = document.getElementById('reg-email').value.trim();
         const password = document.getElementById('reg-pin').value;
-
+const sitio = String(document.getElementById('reg-sitio')?.value || '').trim();
+if (!sitio) {
+    showToast('Please select your Sitio (Sitio 1 to 10).', 'error');
+    if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = submitBtn.dataset.originalText || 'Register & Sign In';
+    }
+    return;
+}
         if (password.length < 8) {
             showToast('Password must be at least 8 characters long.', 'error');
             if (submitBtn) {
@@ -925,13 +949,14 @@ if (!birthDate || birthDate > todayStr) {
     name,
     age,
     birthDate,
-    email,
+    email, sitio
     role: 'patient',
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
 };
         
         await db.collection('users').doc(credential.user.uid).set(profile);
         const savedProfile = { id: credential.user.uid, ...profile };
+            try { localStorage.setItem(`sitio_prompt_seen_${credential.user.uid}`, '1'); } catch (_) {}
         Database.startListeners(savedProfile);
         
         showToast('Account created successfully!', 'success');
@@ -958,6 +983,7 @@ if (!birthDate || birthDate > todayStr) {
             const allReadings = Database.getReadings();
             const userReadings = allReadings.filter(r => r.userId === session.id);
             const latest = userReadings.length > 0 ? userReadings[0] : null;
+setTimeout(() => { maybeShowOneTimeSitioModal(session); }, 150);
 
             return `
                 <div class="space-y-8">
@@ -1598,69 +1624,61 @@ function renderSavedBPTrendGraphHTML(readings = []) {
                     </div>
 
                     <div class="bg-white p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6">
-                        <div class="flex items-center space-x-4">
-                            <div class="relative flex-grow">
-                                <i class="fa-solid fa-search absolute left-4 top-4 text-slate-400"></i>
-                                <input type="text" id="patient-search-input" onkeyup="filterPatientDirectory()" placeholder="Search patient by name or email..." class="w-full pl-12 pr-4 py-3.5 rounded-2xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none">
-                            </div>
-                        </div>
+                                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div class="relative flex-grow">
+                    <i class="fa-solid fa-search absolute left-4 top-4 text-slate-400"></i>
+                    <input type="text" id="patient-search-input" onkeyup="filterPatientDirectory()" placeholder="Search patient by name or email..." class="w-full pl-12 pr-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-emerald-600 focus:outline-none">
+                </div>
+                <select id="patient-sitio-filter" onchange="filterPatientDirectory()" class="px-4 py-3.5 rounded-2xl border-2 border-slate-200 bg-white font-semibold text-slate-700 focus:border-emerald-600 focus:outline-none">
+                    <option value="">All Sitios (1–10)</option>
+                    <option value="Sitio 1">Sitio 1</option>
+                    <option value="Sitio 2">Sitio 2</option>
+                    <option value="Sitio 3">Sitio 3</option>
+                    <option value="Sitio 4">Sitio 4</option>
+                    <option value="Sitio 5">Sitio 5</option>
+                    <option value="Sitio 6">Sitio 6</option>
+                    <option value="Sitio 7">Sitio 7</option>
+                    <option value="Sitio 8">Sitio 8</option>
+                    <option value="Sitio 9">Sitio 9</option>
+                    <option value="Sitio 10">Sitio 10</option>
+                    <option value="Unassigned">Unassigned</option>
+                </select>
+            </div>
 
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-100 text-slate-800 text-sm font-bold border-b border-slate-300">
-                                        <th class="p-4 rounded-l-xl">Patient Name</th>
-                                        <th class="p-4">Age</th>
-                                        <th class="p-4">Email</th>
-                                        <th class="p-4">Total Readings</th>
-                                        <th class="p-4">Latest BP</th>
-                                        <th class="p-4 rounded-r-xl text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="patient-directory-tbody" class="divide-y divide-slate-200 text-slate-700"></tbody>
-                            </table>
-                        </div>
+            <div id="admin-sitio-directory">
+                ${renderAdminSitioDirectoryHTML(Database.getPatients ? Database.getPatients() : (Database.getUsers ? Database.getUsers().filter(u => u.role === 'patient') : []))}
+            </div>
                     </div>
                 </div>
             `;
         }
 
         function filterPatientDirectory() {
-            const query = (document.getElementById('patient-search-input')?.value || '').toLowerCase();
-            const patients = Database.getUsers().filter(u => u.role === 'patient');
-            const readings = Database.getReadings();
-            const tbody = document.getElementById('patient-directory-tbody');
-            if (!tbody) return;
+    const query = String(document.getElementById('patient-search-input')?.value || '').trim().toLowerCase();
+    const selectedSitio = String(document.getElementById('patient-sitio-filter')?.value || '').trim();
 
-            const filtered = patients.filter(p => p.name.toLowerCase().includes(query) || p.email.toLowerCase().includes(query));
+    const sourcePatients = (typeof Database !== 'undefined' && typeof Database.getPatients === 'function')
+        ? Database.getPatients()
+        : (typeof Database !== 'undefined' && typeof Database.getUsers === 'function')
+            ? Database.getUsers().filter(u => u.role === 'patient')
+            : [];
 
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-500 font-medium">No matching patients found.</td></tr>`;
-                return;
-            }
+    const filtered = sourcePatients.filter((p) => {
+        const name = String(p.name || p.fullName || '').toLowerCase();
+        const email = String(p.email || '').toLowerCase();
+        const matchesQuery = !query || name.includes(query) || email.includes(query);
 
-            tbody.innerHTML = filtered.map(p => {
-                const pReadings = readings.filter(r => r.userId === p.id);
-                const latest = pReadings.length > 0 ? pReadings[0] : null;
-                const pBirthDate = p.birthDate || p.dob || p.birthday;
-                const computedAge = pBirthDate ? calculateAge(pBirthDate, p.age) : p.age;
-                const displayAge = (computedAge !== '' && computedAge !== null && computedAge !== undefined) ? computedAge : '--';
-                return `
-                    <tr class="hover:bg-slate-50">
-                        <td class="p-4 font-bold text-slate-900">${p.name}</td>
-                        <td class="p-4 font-bold text-emerald-800">${displayAge}</td>
-                        <td class="p-4 text-slate-600">${p.email}</td>
-                        <td class="p-4 font-bold text-amber-600">${pReadings.length}</td>
-                        <td class="p-4 font-mono font-bold">${latest ? `${latest.systolic}/${latest.diastolic} (${latest.category})` : 'No readings'}</td>
-                        <td class="p-4 text-right">
-                            <button onclick="router.navigate('admin-patient-detail', '${p.id}')" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2 rounded-xl shadow transition text-sm">
-                                <i class="fa-solid fa-eye mr-1"></i> View Profile
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
+        const normalizedSitio = (typeof normalizeSitio === 'function' ? normalizeSitio(p.sitio) : String(p.sitio || '').trim()) || 'Unassigned';
+        const matchesSitio = !selectedSitio || normalizedSitio === selectedSitio;
+
+        return matchesQuery && matchesSitio;
+    });
+
+    const container = document.getElementById('admin-sitio-directory');
+    if (container && typeof renderAdminSitioDirectoryHTML === 'function') {
+        container.innerHTML = renderAdminSitioDirectoryHTML(filtered);
+    }
+}
 
         document.addEventListener('input', (e) => {
             if (e.target && e.target.id === 'patient-search-input') {
